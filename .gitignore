@@ -1,0 +1,55 @@
+# ============================================================
+# BRAIN TUMOR MRI SYSTEM - ROOT GITIGNORE
+# ============================================================
+
+# ------------------------------------------------------------
+# BACKEND - Python
+# ------------------------------------------------------------
+
+# Environment / secrets
+backend/.env
+
+# Python cache
+backend/__pycache__/
+backend/**/__pycache__/
+backend/**/*.pyc
+backend/**/*.pyo
+
+# Virtual environments
+backend/venv/
+backend/.venv/
+backend/env/
+
+# Application-generated files
+backend/logs/
+backend/uploads/
+
+# ------------------------------------------------------------
+# FRONTEND - React / Vite
+# ------------------------------------------------------------
+
+# Dependencies
+frontend/node_modules/
+
+# Build output
+frontend/dist/
+
+# Environment / secrets
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
+
+# ------------------------------------------------------------
+# GENERAL
+# ------------------------------------------------------------
+
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# OS files
+desktop.ini
