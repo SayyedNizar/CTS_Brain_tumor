@@ -1,11 +1,19 @@
+from dotenv import load_dotenv
+
+# Load environment variables from .env before importing app modules
+load_dotenv()
 import os
 
-from app.core.database import SessionLocal
+from app.core.database import SessionLocal, Base, engine
 from app.core.security import hash_password
 from app.models.user import User, UserRole
+import app.models  # register all ORM models with SQLAlchemy metadata
 
 
 def create_admin():
+    # Ensure all tables are created before any DB operations
+    Base.metadata.create_all(bind=engine)
+
     db = SessionLocal()
 
     try:

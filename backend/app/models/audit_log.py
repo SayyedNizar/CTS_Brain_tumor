@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import Optional
 
 from sqlalchemy import String, DateTime, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -14,17 +15,17 @@ class AuditLog(Base):
         index=True
     )
 
-    user_id: Mapped[int | None] = mapped_column(
+    user_id: Mapped[Optional[int]] = mapped_column(
         nullable=True,
         index=True
     )
 
-    user_email: Mapped[str | None] = mapped_column(
+    user_email: Mapped[Optional[str]] = mapped_column(
         String(255),
         nullable=True
     )
 
-    user_role: Mapped[str | None] = mapped_column(
+    user_role: Mapped[Optional[str]] = mapped_column(
         String(50),
         nullable=True
     )
@@ -34,12 +35,12 @@ class AuditLog(Base):
         nullable=False
     )
 
-    endpoint: Mapped[str | None] = mapped_column(
+    endpoint: Mapped[Optional[str]] = mapped_column(
         String(255),
         nullable=True
     )
 
-    method: Mapped[str | None] = mapped_column(
+    method: Mapped[Optional[str]] = mapped_column(
         String(20),
         nullable=True
     )
@@ -49,12 +50,12 @@ class AuditLog(Base):
         nullable=False
     )
 
-    ip_address: Mapped[str | None] = mapped_column(
+    ip_address: Mapped[Optional[str]] = mapped_column(
         String(100),
         nullable=True
     )
 
-    details: Mapped[str | None] = mapped_column(
+    details: Mapped[Optional[str]] = mapped_column(
         Text,
         nullable=True
     )

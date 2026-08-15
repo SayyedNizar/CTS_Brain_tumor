@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -10,26 +10,41 @@ from app.models.user import User
 
 router = APIRouter(
     prefix="/auth",
-    tags=["Authentication"]
+    tags=["Authentication"],
 )
 
 
 @router.post(
     "/login",
-    response_model=TokenResponse
+    response_model=TokenResponse,
 )
 def login(
     login_data: LoginRequest,
-    db: Session = Depends(get_db)
+    request: Request,
+    db: Session = Depends(get_db),
 ):
+    """
+    Authenticate a user and create a JWT.
+
+    A security audit entry is created for both
+    successful and failed login attempts.
+    """
+
+    ip_address = (
+        request.client.host
+        if request.client
+        else None
+    )
+
     return login_user(
         db=db,
-        login_data=login_data
+        login_data=login_data,
+        ip_address=ip_address,
     )
 
 
 @router.get("/me")
 def get_me(
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
     return current_user
