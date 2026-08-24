@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { SliderCaptcha } from "../components/SliderCaptcha";
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -21,8 +22,8 @@ export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const [loading, setLoading] =
-    useState(false);
+  const [loading, setLoading] = useState(false);
+  const [captchaVerified, setCaptchaVerified] = useState(false);
 
   const [error, setError] =
     useState("");
@@ -49,7 +50,7 @@ export function LoginPage() {
       // ROLE-BASED NAVIGATION
       // ============================================
 
-      if (response.user.role === "ADMIN") {
+      if (response.role === "ADMIN") {
         navigate("/admin/dashboard", {
           replace: true,
         });
@@ -57,7 +58,7 @@ export function LoginPage() {
         return;
       }
 
-      if (response.user.role === "DOCTOR") {
+      if (response.role === "DOCTOR") {
         navigate("/dashboard", {
           replace: true,
         });
@@ -229,10 +230,11 @@ export function LoginPage() {
 
           {/* USER LOGIN */}
 
+          <SliderCaptcha onVerify={setCaptchaVerified} />
           <button
             type="submit"
             className="login-button"
-            disabled={loading}
+            disabled={loading || !captchaVerified}
           >
             {loading
               ? "LOGGING IN..."
@@ -242,7 +244,6 @@ export function LoginPage() {
         </form>
 
         {/* =================================
-            ADMIN LOGIN
         ================================= */}
 
         <button
@@ -257,28 +258,6 @@ export function LoginPage() {
         </button>
 
         {/* =================================
-            REGISTER
-        ================================= */}
-
-        <div className="register-login-link">
-
-          <span>
-            Don't have an account?
-          </span>
-
-          <button
-            type="button"
-            onClick={() =>
-              navigate("/register")
-            }
-            disabled={loading}
-          >
-            Create Account
-          </button>
-
-        </div>
-
-        {/* =================================
             SECURITY
         ================================= */}
 
@@ -291,3 +270,5 @@ export function LoginPage() {
     </main>
   );
 }
+
+

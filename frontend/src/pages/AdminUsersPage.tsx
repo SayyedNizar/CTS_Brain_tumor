@@ -4,75 +4,40 @@ import {
   UserX,
   Shield,
   Users,
+  LogOut,
 } from "lucide-react";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-type UserRole = "Clinician" | "Admin";
-
-type UserStatus = "Active" | "Inactive";
-
-type SystemUser = {
-  id: string;
-  name: string;
-  email: string;
-  role: UserRole;
-  status: UserStatus;
-  joined: string;
-};
-
-const initialUsers: SystemUser[] = [
-  {
-    id: "USR001",
-    name: "Dr. Arun Kumar",
-    email: "arun.kumar@example.com",
-    role: "Clinician",
-    status: "Active",
-    joined: "14 Aug 2026",
-  },
-  {
-    id: "USR002",
-    name: "Dr. Priya Sharma",
-    email: "priya.sharma@example.com",
-    role: "Clinician",
-    status: "Active",
-    joined: "13 Aug 2026",
-  },
-  {
-    id: "USR003",
-    name: "Dr. Rahul Singh",
-    email: "rahul.singh@example.com",
-    role: "Clinician",
-    status: "Inactive",
-    joined: "11 Aug 2026",
-  },
-  {
-    id: "USR004",
-    name: "System Administrator",
-    email: "admin@example.com",
-    role: "Admin",
-    status: "Active",
-    joined: "01 Aug 2026",
-  },
-  {
-    id: "USR005",
-    name: "Dr. Meena Rao",
-    email: "meena.rao@example.com",
-    role: "Clinician",
-    status: "Active",
-    joined: "28 Jul 2026",
-  },
-];
+import {
+  adminService,
+  type SystemUser,
+} from "../services/adminService";
 
 export function AdminUsersPage() {
   const navigate = useNavigate();
 
   const [users, setUsers] =
-    useState<SystemUser[]>(initialUsers);
+    useState<SystemUser[]>([]);
 
   const [search, setSearch] =
     useState("");
+
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    adminService
+      .users()
+      .then(setUsers)
+      .catch((err: unknown) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load users."
+        )
+      );
+  }, []);
 
   const [roleFilter, setRoleFilter] =
     useState("All Roles");
@@ -117,40 +82,60 @@ export function AdminUsersPage() {
     statusFilter,
   ]);
 
-  const toggleUserStatus = (
+  const toggleUserStatus = async (
     userId: string
   ) => {
-    setUsers((currentUsers) =>
-      currentUsers.map((user) =>
-        user.id === userId
-          ? {
-              ...user,
-              status:
-                user.status === "Active"
-                  ? "Inactive"
-                  : "Active",
-            }
-          : user
-      )
-    );
+    try {
+      const updated =
+        await adminService.toggleUserStatus(
+          userId
+        );
+
+      setUsers((currentUsers) =>
+        currentUsers.map((user) =>
+          user.id === userId ? updated : user
+        )
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to update status."
+      );
+    }
   };
 
-  const toggleUserRole = (
+  const toggleUserRole = async (
     userId: string
   ) => {
-    setUsers((currentUsers) =>
-      currentUsers.map((user) =>
-        user.id === userId
-          ? {
-              ...user,
-              role:
-                user.role === "Clinician"
-                  ? "Admin"
-                  : "Clinician",
-            }
-          : user
-      )
-    );
+    try {
+      const updated =
+        await adminService.toggleUserRole(
+          userId
+        );
+
+      setUsers((currentUsers) =>
+        currentUsers.map((user) =>
+          user.id === userId ? updated : user
+        )
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to update role."
+      );
+    }
+  };
+
+  const deleteUser = async (userId: string) => {
+    if (!window.confirm("Are you sure you want to delete this user?")) return;
+    try {
+      await adminService.deleteUser(userId);
+      setUsers((currentUsers) => currentUsers.filter((u) => u.id !== userId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete user.");
+    }
   };
 
   const activeUsers = users.filter(
@@ -201,28 +186,6 @@ export function AdminUsersPage() {
             type="button"
             className="admin-nav-item"
             onClick={() =>
-              navigate("/admin/cases")
-            }
-          >
-            <UserCheck size={18} />
-            <span>Case Management</span>
-          </button>
-
-          <button
-            type="button"
-            className="admin-nav-item"
-            onClick={() =>
-              navigate("/admin/reports")
-            }
-          >
-            <UserCheck size={18} />
-            <span>Reports</span>
-          </button>
-
-          <button
-            type="button"
-            className="admin-nav-item"
-            onClick={() =>
               navigate("/admin/audit")
             }
           >
@@ -230,19 +193,20 @@ export function AdminUsersPage() {
             <span>Audit History</span>
           </button>
 
-        </nav>
+          <button
+            type="button"
+            className="admin-nav-item"
+            onClick={() =>
+              navigate("/admin/login", {
+                replace: true,
+              })
+            }
+          >
+            <LogOut size={18} />
+            <span>Logout</span>
+          </button>
 
-        <button
-          type="button"
-          className="admin-logout-button"
-          onClick={() =>
-            navigate("/admin/login", {
-              replace: true,
-            })
-          }
-        >
-          Logout
-        </button>
+        </nav>
 
       </aside>
 
@@ -265,6 +229,15 @@ export function AdminUsersPage() {
             <p>
               Manage clinician and administrator accounts.
             </p>
+
+            {error && (
+              <p
+                className="form-error"
+                role="alert"
+              >
+                {error}
+              </p>
+            )}
 
           </div>
 
@@ -513,6 +486,20 @@ export function AdminUsersPage() {
                           >
                             <Shield size={13} />
                             Change Role
+                          </button>
+
+                          <button
+                            type="button"
+                            className="admin-action-button secondary"
+                            onClick={() =>
+                              deleteUser(
+                                user.id
+                              )
+                            }
+                            style={{ color: "red", borderColor: "red" }}
+                          >
+                            <UserX size={13} />
+                            Delete
                           </button>
 
                         </div>

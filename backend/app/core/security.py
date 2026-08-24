@@ -31,7 +31,8 @@ def create_access_token(
     user_id: int,
     email: str,
     role: str,
-    full_name: str
+    full_name: str,
+    portal: str = "doctor"
 ) -> tuple[str, int]:
 
     expires_in_seconds = (
@@ -47,6 +48,7 @@ def create_access_token(
         "email": email,
         "role": role,
         "full_name": full_name,
+        "portal": portal,
         "exp": expire
     }
 

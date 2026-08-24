@@ -9,12 +9,20 @@ from fastapi.staticfiles import StaticFiles
 from app.api.admin import router as admin_router
 from app.api.auth import router as auth_router
 from app.api.doctor import router as doctor_router
+from app.api.patients import router as patients_router
 from app.api.predict import router as predict_router
-from app.core.database import Base, engine
+from app.api.reports import router as reports_router
+from app.api.validate import router as validate_router
+from app.core.database import Base, engine, SessionLocal
 from app.core.logging_config import (
     logger,
     setup_logging,
 )
+
+# Importing app.models registers every ORM model
+# with Base.metadata so create_all() below builds
+# the complete schema, not just the imported tables.
+import app.models  # noqa: F401
 
 
 # ============================================================
@@ -40,6 +48,114 @@ logging.getLogger("uvicorn.error").setLevel(
 Base.metadata.create_all(
     bind=engine
 )
+
+
+def migrate_missing_columns():
+    """
+    create_all() never alters existing tables, so
+    columns added to a model after the first run
+    would be missing. Add any that do not exist yet.
+    """
+
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not inspector.has_table(table.name):
+                continue
+
+            existing = {
+                col["name"]
+                for col in inspector.get_columns(
+                    table.name
+                )
+            }
+
+            for column in table.columns:
+                if column.name in existing:
+                    continue
+
+                col_type = column.type.compile(
+                    engine.dialect
+                )
+                nullable = (
+                    "NULL"
+                    if column.nullable
+                    else "NOT NULL"
+                )
+
+                conn.execute(
+                    text(
+                        f"ALTER TABLE `{table.name}` "
+                        f"ADD COLUMN "
+                        f"`{column.name}` "
+                        f"{col_type} {nullable}"
+                    )
+                )
+
+                logger.info(
+                    "Migrated | table=%s | column=%s",
+                    table.name,
+                    column.name,
+                )
+
+
+migrate_missing_columns()
+
+
+def seed_default_admin():
+    """Create the admin account from .env on first run."""
+
+    from app.core.config import settings
+    from app.core.security import hash_password
+    from app.models.user import User, UserRole
+
+    admin_email = settings.ADMIN_EMAIL
+    admin_password = settings.ADMIN_PASSWORD
+
+    if not admin_password:
+        logger.warning(
+            "ADMIN_PASSWORD not set - skipping admin seed"
+        )
+        return
+
+    db = SessionLocal()
+
+    try:
+        exists = (
+            db.query(User)
+            .filter(User.email == admin_email)
+            .first()
+        )
+
+        if exists:
+            return
+
+        db.add(User(
+            email=admin_email,
+            password_hash=hash_password(admin_password),
+            full_name="System Administrator",
+            role=UserRole.ADMIN,
+            is_active=True,
+        ))
+        db.commit()
+
+        logger.info(
+            "Default admin created | email=%s",
+            admin_email
+        )
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
+
+
+seed_default_admin()
 
 
 # ============================================================
@@ -160,7 +276,22 @@ app.include_router(
 )
 
 app.include_router(
+    patients_router,
+    prefix="/api/v1"
+)
+
+app.include_router(
     predict_router,
+    prefix="/api/v1"
+)
+
+app.include_router(
+    validate_router,
+    prefix="/api/v1"
+)
+
+app.include_router(
+    reports_router,
     prefix="/api/v1"
 )
 

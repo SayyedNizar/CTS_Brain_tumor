@@ -1,123 +1,21 @@
+import { formatLocalAuditTime } from '../utils/date';
 import {
   Activity,
   AlertTriangle,
   CheckCircle2,
-  Clock3,
-  FileText,
   Search,
   Shield,
   Users,
+  LogOut,
 } from "lucide-react";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-type AuditAction =
-  | "MRI Uploaded"
-  | "Prediction Generated"
-  | "Report Generated"
-  | "Clinician Review"
-  | "User Created"
-  | "User Status Changed";
-
-type AuditStatus =
-  | "Success"
-  | "Pending"
-  | "Warning";
-
-type AuditRecord = {
-  id: string;
-  timestamp: string;
-  user: string;
-  role: string;
-  action: AuditAction;
-  caseId: string;
-  details: string;
-  status: AuditStatus;
-};
-
-const auditRecords: AuditRecord[] = [
-  {
-    id: "AUD001",
-    timestamp: "14 Aug 2026 10:35",
-    user: "Dr. Arun Kumar",
-    role: "Clinician",
-    action: "MRI Uploaded",
-    caseId: "MRI001",
-    details: "patient_mri_001.png uploaded",
-    status: "Success",
-  },
-  {
-    id: "AUD002",
-    timestamp: "14 Aug 2026 10:36",
-    user: "AI Model v1.0",
-    role: "System",
-    action: "Prediction Generated",
-    caseId: "MRI001",
-    details: "Glioma detected with 94% confidence",
-    status: "Success",
-  },
-  {
-    id: "AUD003",
-    timestamp: "14 Aug 2026 10:37",
-    user: "AI Model v1.0",
-    role: "System",
-    action: "Report Generated",
-    caseId: "MRI001",
-    details: "AI-assisted report created",
-    status: "Success",
-  },
-  {
-    id: "AUD004",
-    timestamp: "14 Aug 2026 10:40",
-    user: "Dr. Priya Sharma",
-    role: "Clinician",
-    action: "Clinician Review",
-    caseId: "MRI001",
-    details: "Case submitted for final review",
-    status: "Pending",
-  },
-  {
-    id: "AUD005",
-    timestamp: "14 Aug 2026 11:12",
-    user: "Dr. Rahul Singh",
-    role: "Clinician",
-    action: "MRI Uploaded",
-    caseId: "MRI002",
-    details: "patient_mri_002.png uploaded",
-    status: "Success",
-  },
-  {
-    id: "AUD006",
-    timestamp: "14 Aug 2026 11:15",
-    user: "AI Model v1.0",
-    role: "System",
-    action: "Prediction Generated",
-    caseId: "MRI002",
-    details: "No Tumor Detected with 97% confidence",
-    status: "Success",
-  },
-  {
-    id: "AUD007",
-    timestamp: "14 Aug 2026 11:30",
-    user: "Admin",
-    role: "Administrator",
-    action: "User Status Changed",
-    caseId: "-",
-    details: "USR003 changed to Inactive",
-    status: "Warning",
-  },
-  {
-    id: "AUD008",
-    timestamp: "14 Aug 2026 11:45",
-    user: "Admin",
-    role: "Administrator",
-    action: "User Created",
-    caseId: "-",
-    details: "New clinician account created",
-    status: "Success",
-  },
-];
+import {
+  adminService,
+  type AuditEntry,
+} from "../services/adminService";
 
 export function AdminAuditPage() {
   const navigate = useNavigate();
@@ -128,6 +26,18 @@ export function AdminAuditPage() {
 
   const [statusFilter, setStatusFilter] =
     useState("All Status");
+
+  const [auditRecords, setAuditRecords] =
+    useState<AuditEntry[]>([]);
+
+  useEffect(() => {
+    adminService
+      .logs()
+      .then(setAuditRecords)
+      .catch((err: unknown) =>
+        console.error("Failed to load audit logs", err)
+      );
+  }, []);
 
   const filteredAudit = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -166,19 +76,38 @@ export function AdminAuditPage() {
     search,
     actionFilter,
     statusFilter,
+    auditRecords,
   ]);
 
   const successCount = auditRecords.filter(
     (record) => record.status === "Success"
   ).length;
 
-  const pendingCount = auditRecords.filter(
-    (record) => record.status === "Pending"
-  ).length;
 
   const warningCount = auditRecords.filter(
     (record) => record.status === "Warning"
   ).length;
+
+  const activityByDay = useMemo(() => {
+    const days: Record<string, number> = {};
+    auditRecords.forEach((record) => {
+      const datePart = formatLocalAuditTime(record.timestamp).split(" ").slice(0, 3).join(" ");
+      if (!datePart) return;
+      days[datePart] = (days[datePart] || 0) + 1;
+    });
+    return Object.entries(days).slice(0, 7).reverse();
+  }, [auditRecords]);
+
+  const actionsDist = useMemo(() => {
+    const dist: Record<string, number> = {};
+    auditRecords.forEach((record) => {
+      const act = record.action || "Unknown";
+      dist[act] = (dist[act] || 0) + 1;
+    });
+    return Object.entries(dist)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+  }, [auditRecords]);
 
   return (
     <div className="admin-layout">
@@ -223,47 +152,26 @@ export function AdminAuditPage() {
 
           <button
             type="button"
-            className="admin-nav-item"
-            onClick={() =>
-              navigate("/admin/cases")
-            }
-          >
-            <FileText size={18} />
-            <span>Case Management</span>
-          </button>
-
-          <button
-            type="button"
-            className="admin-nav-item"
-            onClick={() =>
-              navigate("/admin/reports")
-            }
-          >
-            <FileText size={18} />
-            <span>Reports</span>
-          </button>
-
-          <button
-            type="button"
             className="admin-nav-item active"
           >
             <Shield size={18} />
             <span>Audit History</span>
           </button>
 
-        </nav>
+          <button
+            type="button"
+            className="admin-nav-item"
+            onClick={() =>
+              navigate("/admin/login", {
+                replace: true,
+              })
+            }
+          >
+            <LogOut size={18} />
+            <span>Logout</span>
+          </button>
 
-        <button
-          type="button"
-          className="admin-logout-button"
-          onClick={() =>
-            navigate("/admin/login", {
-              replace: true,
-            })
-          }
-        >
-          Logout
-        </button>
+        </nav>
 
       </aside>
 
@@ -313,23 +221,6 @@ export function AdminAuditPage() {
 
           </div>
 
-          <div className="admin-stat-card">
-
-            <div className="admin-stat-icon">
-              <Clock3 size={21} />
-            </div>
-
-            <div>
-              <span>
-                Pending Events
-              </span>
-
-              <strong>
-                {pendingCount}
-              </strong>
-            </div>
-
-          </div>
 
           <div className="admin-stat-card">
 
@@ -350,6 +241,50 @@ export function AdminAuditPage() {
           </div>
 
         </section>
+
+        {/* VISUAL ANALYTICS */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '24px' }}>
+          
+          <div className="admin-panel" style={{ padding: '24px' }}>
+            <h3 style={{ fontSize: '15px', color: 'var(--slate-800)', marginBottom: '16px', fontWeight: 600 }}>Action Distribution (Top 5)</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+               {actionsDist.map(([action, count]) => {
+                  const max = Math.max(...actionsDist.map(a => a[1]), 1);
+                  const w = (count / max) * 100;
+                  return (
+                    <div key={action} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <span style={{ width: '130px', fontSize: '12px', fontWeight: 600, color: 'var(--slate-600)' }}>{action}</span>
+                      <div style={{ flex: 1, height: '14px', background: 'var(--slate-100)', borderRadius: '4px', overflow: 'hidden' }}>
+                        <div style={{ width: `${w}%`, height: '100%', background: 'var(--blue-600)', borderRadius: '4px', transition: 'width 0.5s ease-out' }} />
+                      </div>
+                      <span style={{ width: '30px', textAlign: 'right', fontSize: '12px', fontWeight: 600 }}>{count}</span>
+                    </div>
+                  );
+               })}
+               {actionsDist.length === 0 && <div style={{ fontSize: '13px', color: 'var(--slate-500)' }}>No data available</div>}
+            </div>
+          </div>
+
+          <div className="admin-panel" style={{ padding: '24px' }}>
+            <h3 style={{ fontSize: '15px', color: 'var(--slate-800)', marginBottom: '16px', fontWeight: 600 }}>Activity Volume (Recent Days)</h3>
+            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px', height: '120px', paddingBottom: '2px', borderBottom: '1px solid var(--slate-200)' }}>
+               {activityByDay.map(([date, count]) => {
+                  const max = Math.max(...activityByDay.map(a => a[1]), 1);
+                  const h = Math.max((count / max) * 100, 5);
+                  const shortDate = date.split(' ').slice(0, 2).join(' ');
+                  return (
+                    <div key={date} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: '6px', height: '100%' }}>
+                      <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--slate-700)' }}>{count}</span>
+                      <div style={{ width: '100%', maxWidth: '32px', height: `${h}%`, background: 'var(--blue-600)', borderRadius: '4px 4px 0 0', transition: 'height 0.5s ease-out' }} />
+                      <span style={{ fontSize: '10px', color: 'var(--slate-500)', whiteSpace: 'nowrap', marginTop: '4px' }}>{shortDate}</span>
+                    </div>
+                  );
+               })}
+               {activityByDay.length === 0 && <div style={{ fontSize: '13px', color: 'var(--slate-500)', margin: 'auto' }}>No data available</div>}
+            </div>
+          </div>
+
+        </div>
 
         {/* FILTERS */}
         <section className="admin-panel">
@@ -484,7 +419,7 @@ export function AdminAuditPage() {
                     <tr key={record.id}>
 
                       <td>
-                        {record.timestamp}
+                        {formatLocalAuditTime(record.timestamp)}
                       </td>
 
                       <td>

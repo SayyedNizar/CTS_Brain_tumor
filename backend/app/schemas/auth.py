@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, EmailStr
 
@@ -6,6 +6,13 @@ from app.schemas.user import UserResponse
 
 
 class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+    portal: Literal["doctor", "admin"] = "doctor"
+
+
+class RegisterRequest(BaseModel):
+    full_name: str
     email: EmailStr
     password: str
 

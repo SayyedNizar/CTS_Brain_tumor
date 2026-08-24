@@ -1,14 +1,13 @@
 import {
   Activity,
   ArrowLeft,
-  FileText,
   LockKeyhole,
   Mail,
-  Phone,
   Shield,
   Stethoscope,
   User,
   Users,
+  LogOut,
 } from "lucide-react";
 
 import { useState } from "react";
@@ -18,20 +17,12 @@ type DoctorForm = {
   name: string;
   email: string;
   password: string;
-  specialization: string;
-  registrationNumber: string;
-  department: string;
-  phone: string;
 };
 
 const initialForm: DoctorForm = {
   name: "",
   email: "",
   password: "",
-  specialization: "",
-  registrationNumber: "",
-  department: "",
-  phone: "",
 };
 
 export function AdminAddDoctorPage() {
@@ -41,6 +32,8 @@ export function AdminAddDoctorPage() {
     useState<DoctorForm>(initialForm);
 
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (
     field: keyof DoctorForm,
@@ -52,43 +45,54 @@ export function AdminAddDoctorPage() {
     }));
 
     setSaved(false);
+    setError(null);
   };
 
-  const handleSubmit = (
+  const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
 
-    /*
-      Frontend-only implementation for now.
+    if (!form.name || !form.email || !form.password) {
+      setError("Please fill out all fields.");
+      return;
+    }
+    
+    if (form.password.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return;
+    }
 
-      Later this should call your backend API
-      to create the doctor account securely.
-    */
+    setLoading(true);
+    setError(null);
 
-    const existingDoctors = JSON.parse(
-      localStorage.getItem("brain_mri_doctors") ||
-        "[]"
-    );
+    try {
+      const token = localStorage.getItem("brain_mri_token");
+      const response = await fetch("/api/v1/admin/doctors", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          full_name: form.name,
+          email: form.email,
+          password: form.password,
+        }),
+      });
 
-    const doctor = {
-      id: `DOC${Date.now()}`,
-      ...form,
-      role: "Clinician",
-      status: "Active",
-      createdAt: new Date().toISOString(),
-    };
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.detail || "Failed to create doctor account");
+      }
 
-    localStorage.setItem(
-      "brain_mri_doctors",
-      JSON.stringify([
-        ...existingDoctors,
-        doctor,
-      ])
-    );
-
-    setSaved(true);
-    setForm(initialForm);
+      setSaved(true);
+      setForm(initialForm);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "An unknown error occurred");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -136,28 +140,6 @@ export function AdminAddDoctorPage() {
             type="button"
             className="admin-nav-item"
             onClick={() =>
-              navigate("/admin/cases")
-            }
-          >
-            <FileText size={18} />
-            <span>Case Management</span>
-          </button>
-
-          <button
-            type="button"
-            className="admin-nav-item"
-            onClick={() =>
-              navigate("/admin/reports")
-            }
-          >
-            <FileText size={18} />
-            <span>Reports</span>
-          </button>
-
-          <button
-            type="button"
-            className="admin-nav-item"
-            onClick={() =>
               navigate("/admin/audit")
             }
           >
@@ -165,19 +147,20 @@ export function AdminAddDoctorPage() {
             <span>Audit History</span>
           </button>
 
-        </nav>
+          <button
+            type="button"
+            className="admin-nav-item"
+            onClick={() =>
+              navigate("/admin/login", {
+                replace: true,
+              })
+            }
+          >
+            <LogOut size={18} />
+            <span>Logout</span>
+          </button>
 
-        <button
-          type="button"
-          className="admin-logout-button"
-          onClick={() =>
-            navigate("/admin/login", {
-              replace: true,
-            })
-          }
-        >
-          Logout
-        </button>
+        </nav>
 
       </aside>
 
@@ -221,10 +204,16 @@ export function AdminAddDoctorPage() {
 
         </header>
 
-        {/* SUCCESS */}
+        {/* STATUS MESSAGES */}
         {saved && (
           <div className="admin-success-message">
             Doctor account created successfully.
+          </div>
+        )}
+        
+        {error && (
+          <div className="admin-error-message" style={{ background: '#fef2f2', color: '#b91c1c', padding: '16px', borderRadius: '8px', marginBottom: '24px', border: '1px solid #fee2e2' }}>
+            {error}
           </div>
         )}
 
@@ -336,152 +325,6 @@ export function AdminAddDoctorPage() {
 
             </div>
 
-            {/* PHONE */}
-            <div className="admin-form-group">
-
-              <label htmlFor="doctor-phone">
-                Phone Number
-              </label>
-
-              <div className="admin-input-wrapper">
-                <Phone size={16} />
-
-                <input
-                  id="doctor-phone"
-                  type="tel"
-                  placeholder="Enter phone number"
-                  value={form.phone}
-                  onChange={(event) =>
-                    handleChange(
-                      "phone",
-                      event.target.value
-                    )
-                  }
-                  required
-                />
-              </div>
-
-            </div>
-
-            {/* SPECIALIZATION */}
-            <div className="admin-form-group">
-
-              <label htmlFor="doctor-specialization">
-                Specialization
-              </label>
-
-              <select
-                id="doctor-specialization"
-                value={form.specialization}
-                onChange={(event) =>
-                  handleChange(
-                    "specialization",
-                    event.target.value
-                  )
-                }
-                required
-              >
-                <option value="">
-                  Select specialization
-                </option>
-
-                <option value="Radiology">
-                  Radiology
-                </option>
-
-                <option value="Neuroradiology">
-                  Neuroradiology
-                </option>
-
-                <option value="Neurology">
-                  Neurology
-                </option>
-
-                <option value="Neurosurgery">
-                  Neurosurgery
-                </option>
-
-                <option value="Oncology">
-                  Oncology
-                </option>
-              </select>
-
-            </div>
-
-            {/* DEPARTMENT */}
-            <div className="admin-form-group">
-
-              <label htmlFor="doctor-department">
-                Department
-              </label>
-
-              <select
-                id="doctor-department"
-                value={form.department}
-                onChange={(event) =>
-                  handleChange(
-                    "department",
-                    event.target.value
-                  )
-                }
-                required
-              >
-                <option value="">
-                  Select department
-                </option>
-
-                <option value="Radiology">
-                  Radiology
-                </option>
-
-                <option value="Neurology">
-                  Neurology
-                </option>
-
-                <option value="Neurosurgery">
-                  Neurosurgery
-                </option>
-
-                <option value="Oncology">
-                  Oncology
-                </option>
-
-                <option value="Medical Imaging">
-                  Medical Imaging
-                </option>
-              </select>
-
-            </div>
-
-            {/* REGISTRATION NUMBER */}
-            <div className="admin-form-group admin-form-full">
-
-              <label htmlFor="doctor-registration">
-                Medical Registration Number
-              </label>
-
-              <div className="admin-input-wrapper">
-                <FileText size={16} />
-
-                <input
-                  id="doctor-registration"
-                  type="text"
-                  placeholder="Enter registration number"
-                  value={
-                    form.registrationNumber
-                  }
-                  onChange={(event) =>
-                    handleChange(
-                      "registrationNumber",
-                      event.target.value
-                    )
-                  }
-                  required
-                />
-              </div>
-
-            </div>
-
             {/* ACTIONS */}
             <div className="admin-doctor-actions">
 
@@ -498,9 +341,10 @@ export function AdminAddDoctorPage() {
               <button
                 type="submit"
                 className="admin-primary-button"
+                disabled={loading}
               >
                 <Stethoscope size={16} />
-                Create Doctor Account
+                {loading ? "Creating..." : "Create Doctor Account"}
               </button>
 
             </div>

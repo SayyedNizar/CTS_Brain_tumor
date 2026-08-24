@@ -1,16 +1,46 @@
 import {
   Activity,
-  ClipboardList,
-  FileText,
+  LogOut,
   ShieldCheck,
   Stethoscope,
   Users,
 } from "lucide-react";
 
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+
+import {
+  adminService,
+  type AdminStats,
+  type AuditEntry,
+} from "../services/adminService";
 
 export function AdminDashboardPage() {
   const navigate = useNavigate();
+
+  const [stats, setStats] = useState<AdminStats | null>(
+    null
+  );
+
+  const [recentEvents, setRecentEvents] = useState<
+    AuditEntry[]
+  >([]);
+
+  useEffect(() => {
+    adminService
+      .stats()
+      .then(setStats)
+      .catch((err: unknown) =>
+        console.error("Failed to load admin stats", err)
+      );
+
+    adminService
+      .logs()
+      .then((logs) => setRecentEvents(logs.slice(0, 5)))
+      .catch((err: unknown) =>
+        console.error("Failed to load activity", err)
+      );
+  }, []);
 
   return (
     <div className="admin-layout">
@@ -49,43 +79,22 @@ export function AdminDashboardPage() {
           <button
             type="button"
             className="admin-nav-item"
-            onClick={() => navigate("/admin/cases")}
-          >
-            <ClipboardList size={18} />
-            <span>Case Management</span>
-          </button>
-
-          <button
-            type="button"
-            className="admin-nav-item"
-            onClick={() => navigate("/admin/reports")}
-          >
-            <FileText size={18} />
-            <span>Reports</span>
-          </button>
-
-          <button
-            type="button"
-            className="admin-nav-item"
             onClick={() => navigate("/admin/audit")}
           >
             <ShieldCheck size={18} />
             <span>Audit History</span>
           </button>
 
-        </nav>
+          <button
+            type="button"
+            className="admin-nav-item"
+            onClick={() => navigate("/admin/login", { replace: true })}
+          >
+            <LogOut size={18} />
+            <span>Logout</span>
+          </button>
 
-        <button
-          type="button"
-          className="admin-logout-button"
-          onClick={() => {
-            navigate("/admin/login", {
-              replace: true,
-            });
-          }}
-        >
-          Logout
-        </button>
+        </nav>
 
       </aside>
 
@@ -128,26 +137,14 @@ export function AdminDashboardPage() {
 
           <AdminStatCard
             title="Total Users"
-            value="42"
+            value={String(stats?.totalUsers ?? 0)}
             icon={<Users size={21} />}
           />
 
           <AdminStatCard
-            title="MRI Cases"
-            value="128"
-            icon={<ClipboardList size={21} />}
-          />
-
-          <AdminStatCard
-            title="Reports Generated"
-            value="96"
-            icon={<FileText size={21} />}
-          />
-
-          <AdminStatCard
-            title="Audit Events"
-            value="531"
-            icon={<ShieldCheck size={21} />}
+            title="Active Clinicians"
+            value={String(stats?.clinicians ?? 0)}
+            icon={<Stethoscope size={21} />}
           />
 
         </section>
@@ -176,43 +173,11 @@ export function AdminDashboardPage() {
               </strong>
 
               <span>
-                31
+                {stats?.clinicians ?? 0}
               </span>
 
               <p>
                 Currently active clinical accounts
-              </p>
-
-            </div>
-
-            <div className="admin-overview-card">
-
-              <strong>
-                Pending Reviews
-              </strong>
-
-              <span>
-                27
-              </span>
-
-              <p>
-                Cases waiting for clinician review
-              </p>
-
-            </div>
-
-            <div className="admin-overview-card">
-
-              <strong>
-                Priority Cases
-              </strong>
-
-              <span>
-                14
-              </span>
-
-              <p>
-                Cases requiring priority workflow
               </p>
 
             </div>
@@ -256,29 +221,20 @@ export function AdminDashboardPage() {
 
           <div className="admin-activity-list">
 
-            <AdminActivity
-              action="MRI001 report generated"
-              user="AI Model"
-              time="2 minutes ago"
-            />
+            {recentEvents.length === 0 && (
+              <p className="table-empty-state">
+                No recent system activity.
+              </p>
+            )}
 
-            <AdminActivity
-              action="MRI002 uploaded"
-              user="Dr. Kumar"
-              time="8 minutes ago"
-            />
-
-            <AdminActivity
-              action="Clinician review completed"
-              user="Dr. Priya"
-              time="15 minutes ago"
-            />
-
-            <AdminActivity
-              action="New clinician account created"
-              user="Admin"
-              time="32 minutes ago"
-            />
+            {recentEvents.map((event) => (
+              <AdminActivity
+                key={event.id}
+                action={event.details || event.action}
+                user={event.user}
+                time={event.timestamp}
+              />
+            ))}
 
           </div>
 

@@ -44,6 +44,85 @@ export interface ClassProbabilities {
   NoTumor: number;
 }
 
+export interface BackendClassProbabilities {
+  glioma: number;
+  meningioma: number;
+  pituitary: number;
+  no_tumor: number;
+}
+
+export interface BackendPredictionResponse {
+  predicted_class: "glioma" | "meningioma" | "pituitary" | "no_tumor";
+  confidence_score: number;
+  class_probabilities: BackendClassProbabilities;
+  requires_manual_review: boolean;
+  gradcam_image_url: string;
+}
+
+// ============================================
+// MRI VALIDATION & SCREENING RESPONSE
+// ============================================
+
+export interface BrainMRIValidation {
+  is_brain_mri: boolean;
+  label: "brain_mri" | "not_brain_mri";
+  confidence: number;
+  probabilities: {
+    brain_mri: number;
+    not_brain_mri: number;
+  };
+}
+
+export interface TumorScreening {
+  tumor_detected: boolean;
+  label: "tumor" | "no_tumor";
+  confidence: number;
+  probabilities: {
+    no_tumor: number;
+    tumor: number;
+  };
+}
+
+export interface ValidationBoundingBox {
+  x_min: number;
+  y_min: number;
+  x_max: number;
+  y_max: number;
+}
+
+export interface ValidationOutputImage {
+  path: string;
+  filename: string;
+}
+
+export interface ValidationOutputImages {
+  original?: ValidationOutputImage;
+  mask?: ValidationOutputImage;
+  crop?: ValidationOutputImage;
+  gradcam?: ValidationOutputImage;
+  gradcam_heatmap?: ValidationOutputImage;
+}
+
+export interface MRIValidationResponse {
+  status: "success" | "rejected";
+  filename: string;
+  reason?: string;
+  brain_mri_validation: BrainMRIValidation;
+  tumor_screening?: TumorScreening;
+  tumor_detected?: boolean | null;
+  tumor_type?: "glioma" | "meningioma" | "pituitary" | null;
+  confidence?: number | null;
+  probabilities?: {
+    glioma: number;
+    meningioma: number;
+    pituitary: number;
+  } | null;
+  tumor_area_pixels?: number;
+  tumor_area_percentage?: number;
+  bbox?: ValidationBoundingBox | null;
+  images?: ValidationOutputImages;
+}
+
 // ============================================
 // PREDICTION & REPORT
 // ============================================

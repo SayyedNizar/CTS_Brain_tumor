@@ -103,7 +103,65 @@ def login_user(
         )
 
     # ========================================================
-    # 5. GENERATE JWT
+    # 5. PORTAL CHECK
+    #
+    # Admin accounts may only sign in on the admin
+    # portal; doctor accounts only on the clinician
+    # portal. Each portal issues its own token type.
+    # ========================================================
+
+    portal = getattr(
+        login_data, "portal", "doctor"
+    )
+
+    if portal == "admin" and user.role.value != "ADMIN":
+        create_audit_log(
+            db=db,
+            user=user,
+            action="LOGIN_FAILED",
+            endpoint=endpoint,
+            method=method,
+            status="FAILED",
+            ip_address=ip_address,
+            details=(
+                "Login failed: admin account required "
+                "for the admin portal"
+            ),
+        )
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "This account does not have "
+                "admin access"
+            ),
+        )
+
+    if portal == "doctor" and user.role.value == "ADMIN":
+        create_audit_log(
+            db=db,
+            user=user,
+            action="LOGIN_FAILED",
+            endpoint=endpoint,
+            method=method,
+            status="FAILED",
+            ip_address=ip_address,
+            details=(
+                "Login failed: admin accounts must use "
+                "the admin login page"
+            ),
+        )
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Admin accounts must use the "
+                "admin login page"
+            ),
+        )
+
+    # ========================================================
+    # 6. GENERATE JWT
     # ========================================================
 
     access_token, expires_in_seconds = create_access_token(
@@ -111,6 +169,7 @@ def login_user(
         email=user.email,
         role=user.role.value,
         full_name=user.full_name,
+        portal=portal,
     )
 
     # ========================================================

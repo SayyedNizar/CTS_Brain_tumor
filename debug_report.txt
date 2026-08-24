@@ -1,0 +1,64 @@
+**AI‑Assisted Brain MRI Screening Report**  
+*File: Te-pi_339.jpg*  
+
+---
+
+### 1. MRI Validation  
+The AI validation model classified the uploaded image as a brain MRI with **100.00 % confidence** (probability = 1.0 for “brain MRI” and 0.0 for “not brain MRI”). This confirms that the image meets the required modality criteria and permits progression to the subsequent tumor‑screening stage of the pipeline.
+
+---
+
+### 2. Tumor Screening  
+The tumor‑screening model produced a **positive detection** (“tumor detected”) with a confidence of **89.30 %** (probability ≈ 0.9997 for “tumor”). This result indicates that, according to the screening algorithm, the image contains features suggestive of a tumor, triggering the downstream classification and segmentation modules. The output reflects a model prediction and does not constitute a definitive clinical diagnosis.
+
+---
+
+### 3. Tumor Classification  
+For the detected lesion, the classification model assigned the label **“pituitary”** with a confidence of **89.30 %**. The associated class probabilities were:  
+
+- Pituitary: **0.893**  
+- Meningioma: **0.106**  
+- Glioma: **0.001**  
+
+These values show that the model preferentially identified the lesion as a pituitary‑type abnormality relative to the other evaluated categories. The classification remains a probabilistic prediction rather than a confirmed pathology.
+
+---
+
+### 4. Segmentation and Localization  
+The segmentation model generated a spatial estimate of the region identified as the tumor:
+
+- **Tumor area:** 689 pixels  
+- **Area proportion:** 1.05133 % of the examined slice  
+- **Bounding‑box coordinates:**  
+  - X‑minimum = 84, X‑maximum = 180  
+  - Y‑minimum = 85, Y‑maximum = 181  
+
+These measurements describe the model‑derived outline of the suspected lesion on the image. They are not equivalent to clinical measurements of tumor volume, stage, or severity.
+
+---
+
+### 5. Explainability (XAI)  
+Grad‑CAM visualisation is available for this case, including a heat‑map overlay. Grad‑CAM highlights image regions that contributed most strongly to the classification decision (pituitary). The heat‑map should be interpreted as an aid to understand model attention, not as a precise anatomical boundary.
+
+---
+
+### 6. Overall AI Interpretation  
+The AI pipeline processed the supplied image as follows:
+
+1. **MRI validation** confirmed the image is a brain MRI, enabling further analysis.  
+2. **Tumor screening** identified a high‑probability tumor signal, prompting detailed evaluation.  
+3. **Classification** suggested the lesion most closely resembles a pituitary‑type abnormality, with the highest probability among the three considered categories.  
+4. **Segmentation** localized a region of interest measuring 689 pixels (≈1.05 % of the slice) within the specified bounding box.  
+5. **XAI (Grad‑CAM)** provides a visual cue of the image areas influencing the classification.
+
+Collectively, the AI outputs indicate that the examined MRI slice contains a region that the models associate with a pituitary‑type lesion, with quantified confidence levels at each processing stage. These results are intended to support, not replace, professional radiologic assessment.
+
+---
+
+### 7. Important Medical Notice  
+- This document reflects **AI‑assisted screening results** only.  
+- Model predictions and confidence scores are **not definitive diagnoses**.  
+- The original MRI study and all AI outputs must be reviewed by a qualified medical professional.  
+- A clinical diagnosis requires comprehensive evaluation, including correlation with patient history, physical examination, and, when appropriate, additional imaging or laboratory studies.  
+
+---

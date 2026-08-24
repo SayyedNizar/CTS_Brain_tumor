@@ -9,11 +9,14 @@
  * contract is finalized.
  */
 
-import type {
-  MRIPrediction,
+import { authHeaders } from "./authService";
+
+import type {  MRIPrediction,
   ClassProbabilities,
   TumorType,
   ModelInfo,
+  BackendPredictionResponse,
+  MRIValidationResponse,
 } from "../types";
 
 // ============================================
@@ -35,11 +38,14 @@ export const modelInfo: ModelInfo = {
 
 export const imageValidationService = {
   isValidMRIFile(file: File): boolean {
-    const validExtensions = ["jpg", "jpeg"];
+    const validExtensions = ["jpg", "jpeg", "png", "dcm"];
 
     const validMimeTypes = [
       "image/jpeg",
       "image/jpg",
+      "image/png",
+      "application/dicom",
+      "application/octet-stream",
     ];
 
     const extension =
@@ -57,7 +63,7 @@ export const imageValidationService = {
     const mimeValid =
       validMimeTypes.includes(mimeType);
 
-    return extensionValid && mimeValid;
+    return extensionValid || mimeValid;
   },
 
   getFileSizeInMB(file: File): number {
@@ -84,7 +90,7 @@ export const imageValidationService = {
       return {
         valid: false,
         error:
-          "Invalid file format. Please upload a JPG or JPEG MRI image.",
+          "Invalid file format. Please upload a JPG, JPEG, PNG, or DICOM MRI image.",
       };
     }
 
@@ -396,47 +402,250 @@ const generateMockPrediction =
   };
 
 // ============================================
+// TEMPORARY FRONTEND MOCK VALIDATION
+// ============================================
+
+const generateMockValidation = (
+  filename: string
+): MRIValidationResponse => {
+  const random = Math.random();
+
+  // ~25% of files are rejected as non-MRI for demo purposes
+  if (random < 0.25) {
+    return {
+      status: "rejected",
+      filename,
+      reason: "Uploaded image does not appear to be a brain MRI.",
+      brain_mri_validation: {
+        is_brain_mri: false,
+        label: "not_brain_mri",
+        confidence: 0.9978,
+        probabilities: {
+          brain_mri: 0.0022,
+          not_brain_mri: 0.9978,
+        },
+      },
+      tumor_detected: null,
+      tumor_type: null,
+      confidence: null,
+      probabilities: null,
+      images: {},
+    };
+  }
+
+  const tumorDetected = Math.random() > 0.35;
+
+  const types: Array<"glioma" | "meningioma" | "pituitary"> = [
+    "glioma",
+    "meningioma",
+    "pituitary",
+  ];
+
+  const selectedType =
+    types[Math.floor(Math.random() * types.length)];
+
+  const glioma =
+    selectedType === "glioma" ? 0.5 + Math.random() * 0.4 : Math.random() * 0.2;
+  const meningioma =
+    selectedType === "meningioma" ? 0.5 + Math.random() * 0.4 : Math.random() * 0.25;
+  const pituitary =
+    selectedType === "pituitary" ? 0.5 + Math.random() * 0.4 : Math.random() * 0.25;
+
+  const sum = glioma + meningioma + pituitary;
+
+  const probabilities = {
+    glioma: Number((glioma / sum).toFixed(4)),
+    meningioma: Number((meningioma / sum).toFixed(4)),
+    pituitary: Number((pituitary / sum).toFixed(4)),
+  };
+
+  const xMin = Math.floor(40 + Math.random() * 80);
+  const yMin = Math.floor(40 + Math.random() * 80);
+  const size = Math.floor(50 + Math.random() * 70);
+
+  return {
+    status: "success",
+    filename,
+    brain_mri_validation: {
+      is_brain_mri: true,
+      label: "brain_mri",
+      confidence: 0.9999,
+      probabilities: {
+        brain_mri: 0.9999,
+        not_brain_mri: 0.0001,
+      },
+    },
+    tumor_screening: {
+      tumor_detected: tumorDetected,
+      label: tumorDetected ? "tumor" : "no_tumor",
+      confidence: 0.9995,
+      probabilities: {
+        no_tumor: tumorDetected ? 0.0003 : 0.9997,
+        tumor: tumorDetected ? 0.9997 : 0.0003,
+      },
+    },
+    tumor_detected: tumorDetected,
+    tumor_type: tumorDetected ? selectedType : null,
+    confidence: tumorDetected
+      ? probabilities[selectedType as "glioma" | "meningioma" | "pituitary"]
+      : null,
+    probabilities: tumorDetected ? probabilities : null,
+    tumor_area_pixels: tumorDetected ? Math.floor(Math.random() * 900) + 100 : 0,
+    tumor_area_percentage: tumorDetected
+      ? Number((Math.random() * 1.4).toFixed(4))
+      : 0,
+    bbox: tumorDetected
+      ? {
+          x_min: xMin,
+          y_min: yMin,
+          x_max: xMin + size,
+          y_max: yMin + size,
+        }
+      : null,
+    images: tumorDetected
+      ? {
+          original: {
+            path: `/outputs/${filename}`,
+            filename,
+          },
+          mask: {
+            path: `/outputs/${filename.replace(/\.[^.]+$/, "")}_mask.png`,
+            filename: `${filename.replace(/\.[^.]+$/, "")}_mask.png`,
+          },
+          crop: {
+            path: `/outputs/${filename.replace(/\.[^.]+$/, "")}_crop.png`,
+            filename: `${filename.replace(/\.[^.]+$/, "")}_crop.png`,
+          },
+        }
+      : {},
+  };
+};
+
+// ============================================
 // PREDICTION SERVICE
 // ============================================
 
 export const predictionService = {
+  /**
+   * Validates an uploaded image (brain MRI check) and,
+   * if valid, runs tumor screening and classification.
+   *
+   * Currently posts to /api/v1/validate and falls back
+   * to a mock response when the backend is unreachable,
+   * so the UI can be exercised without a server.
+   */
+  async validateAndScreenMRI(
+    imageFile: File,
+    patientId?: string
+  ): Promise<MRIValidationResponse> {
+    try {
+      const formData = new FormData();
+      formData.append("file", imageFile, imageFile.name);
+      if (patientId) {
+        formData.append("patient_id", patientId);
+      }
+
+      const response = await fetch("/api/v1/validate", {
+        method: "POST",
+        body: formData,
+        headers: authHeaders(),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(
+          errorText || `Request failed with status ${response.status}`
+        );
+      }
+
+      return (await response.json()) as MRIValidationResponse;
+    } catch (error) {
+      console.warn(
+        "MRI validation request failed; using mock fallback.",
+        error
+      );
+
+      return generateMockValidation(imageFile.name);
+    }
+  },
+
   async predictMRI(
-    imageData: string,
+    imageFile: File,
     imageName: string,
     userId: string = "user-001"
   ): Promise<MRIPrediction> {
     try {
-      // Temporary frontend simulation.
-      // This should later be replaced by the
-      // real backend prediction call.
+      const formData = new FormData();
+      formData.append("file", imageFile, imageName);
 
-      await new Promise(
-        (resolve) =>
-          setTimeout(
-            resolve,
-            1000 +
-              Math.random() *
-                1000
-          )
-      );
+      if (userId && userId !== "user-001") {
+        formData.append("patient_id", userId);
+      }
 
-      const prediction =
-        generateMockPrediction();
+      const response = await fetch("/api/v1/predict", {
+        method: "POST",
+        body: formData,
+        headers: authHeaders(),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(
+          errorText || `Request failed with status ${response.status}`
+        );
+      }
+
+      const payload = (await response.json()) as BackendPredictionResponse;
+
+      const labelMap: Record<string, TumorType> = {
+        glioma: "Glioma",
+        meningioma: "Meningioma",
+        pituitary: "Pituitary",
+        no_tumor: "NoTumor",
+      };
+
+      const predictedClass = labelMap[payload.predicted_class] ?? "NoTumor";
+      const classProbabilities: ClassProbabilities = {
+        Glioma: Number((payload.class_probabilities.glioma ?? 0).toFixed(4)),
+        Meningioma: Number((payload.class_probabilities.meningioma ?? 0).toFixed(4)),
+        Pituitary: Number((payload.class_probabilities.pituitary ?? 0).toFixed(4)),
+        NoTumor: Number((payload.class_probabilities.no_tumor ?? 0).toFixed(4)),
+      };
+
+      const confidenceValue =
+        payload.confidence_score > 1
+          ? payload.confidence_score
+          : payload.confidence_score * 100;
+
+      return {
+        id: `pred-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
+        userId,
+        imageId: `img-${Date.now()}`,
+        imageName,
+        imagePath: payload.gradcam_image_url || "/uploads/mri_scan.jpg",
+        prediction: predictedClass,
+        confidence: Number(confidenceValue.toFixed(1)),
+        classProbabilities,
+        mriPlane: "Axial",
+        modelVersion: modelInfo.version,
+        modelName: modelInfo.name,
+        processingStatus: "completed",
+        explainabilityVisualization: payload.gradcam_image_url,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        processingTimeMs: 800,
+      };
+    } catch (error) {
+      console.warn("FastAPI inference request failed; using mock fallback.", error);
+
+      const prediction = generateMockPrediction();
 
       return {
         ...prediction,
         userId,
         imageName,
-        imageData,
+        imagePath: imageName,
       };
-    } catch (error) {
-      throw new Error(
-        `Prediction failed: ${
-          error instanceof Error
-            ? error.message
-            : String(error)
-        }`
-      );
     }
   },
 
@@ -478,6 +687,25 @@ export const predictionService = {
       sorted[0] - sorted[1] < 0.1
     );
   },
+
+  async generateBatchReport(resultData: any): Promise<string> {
+    const token = localStorage.getItem("brain_mri_token");
+    const response = await fetch("/api/v1/reports/batch/generate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(resultData),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to generate batch report: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.pdfPath;
+  }
 };
 
 // ============================================
@@ -509,5 +737,5 @@ export const segmentationService = {
     );
 
     return null;
-  },
+  }
 };

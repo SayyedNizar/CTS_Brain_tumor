@@ -29,3 +29,5 @@ class PredictionResponse(BaseModel):
     class_probabilities: Optional[Dict[str, float]] = None
     requires_manual_review: Optional[bool] = None
     gradcam_image_url: Optional[str] = None
+    llm_report: Optional[str] = None
+

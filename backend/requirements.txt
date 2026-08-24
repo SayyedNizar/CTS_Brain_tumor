@@ -18,3 +18,5 @@ pytest
 # torch
 # torchvision
 # torchaudio
+groq
+reportlab

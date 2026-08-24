@@ -9,6 +9,9 @@ import {
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { login } from "../services/authService";
+import { SliderCaptcha } from "../components/SliderCaptcha";
+
 export function AdminLoginPage() {
   const navigate = useNavigate();
 
@@ -16,15 +19,44 @@ export function AdminLoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] =
     useState(false);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [captchaVerified, setCaptchaVerified] = useState(false);
 
-  const handleAdminLogin = (
+  const handleAdminLogin = async (
     event: React.FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
 
-    navigate("/admin/dashboard", {
-      replace: true,
-    });
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const user = await login(
+        email,
+        password,
+        "admin"
+      );
+
+      if (user.role !== "ADMIN") {
+        setError(
+          "This account does not have admin access."
+        );
+        return;
+      }
+
+      navigate("/admin/dashboard", {
+        replace: true,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Login failed. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -122,11 +154,24 @@ export function AdminLoginPage() {
 
           </div>
 
+          {error && (
+            <p
+              className="form-error"
+              role="alert"
+            >
+              {error}
+            </p>
+          )}
+
+          <SliderCaptcha onVerify={setCaptchaVerified} />
           <button
             type="submit"
             className="login-button"
+            disabled={submitting || !captchaVerified}
           >
-            ADMIN LOGIN
+            {submitting
+              ? "SIGNING IN..."
+              : "ADMIN LOGIN"}
           </button>
 
         </form>
@@ -138,7 +183,7 @@ export function AdminLoginPage() {
             navigate("/login")
           }
         >
-          Back to User Login
+          Back to Clinical Login
         </button>
 
         <p className="security-text">
